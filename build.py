@@ -47,7 +47,7 @@ def korean_time(dt: datetime) -> dict[str, str]:
     }
 
 
-def card_html(d: dict) -> str:
+def card_html(d: dict, stamp: str) -> str:
     platform_label, platform_cls, cta_label = PLATFORMS.get(d["platform"], PLATFORMS["coupang"])
     name = escape(d["name"])
     opt = f' <span>{escape(d["opt"])}</span>' if d.get("opt") else ""
@@ -60,6 +60,7 @@ def card_html(d: dict) -> str:
         meta_bits.append(escape(d["best"]))
     if d.get("reviews"):
         meta_bits.append(f"상품평 {escape(d['reviews'])}")
+    meta_bits.append(stamp)
     meta = " · ".join(b for b in meta_bits if b)
 
     searchable = " ".join(
@@ -184,9 +185,18 @@ def main() -> None:
             raise SystemExit(f"알 수 없는 플랫폼: {d['platform']} ({d['name']})")
 
     html = (ROOT / "index.template.html").read_text(encoding="utf-8")
+    default_stamp = f"{t['short']} 기준"
+
+    def stamp_for(d: dict) -> str:
+        raw = d.get("added")
+        if not raw:
+            return default_stamp
+        added = datetime.fromisoformat(raw).astimezone(KST)
+        return f"{korean_time(added)['short']} 기준"
+
     replacements = {
         "{{COUNT}}": str(len(deals)),
-        "{{CARDS}}": "\n".join(card_html(d) for d in deals),
+        "{{CARDS}}": "\n".join(card_html(d, stamp_for(d)) for d in deals),
         "{{TABS}}": tabs_html(deals),
         "{{JSONLD}}": jsonld(deals, updated),
         "{{DISCLOSURE}}": escape(data["disclosure"]),
